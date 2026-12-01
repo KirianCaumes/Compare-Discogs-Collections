@@ -1,23 +1,24 @@
-import axios from 'axios'
-import type { COLLECTION, WANTLIST } from 'data/constant.data'
+import { create } from 'axios'
+import { COLLECTION, WANTLIST } from 'data/constant.data'
 import type { AxiosInstance } from 'axios'
-import type { ApiCollectionResult, ApiWantlistResult } from 'interfaces'
+import type ApiCollectionResult from 'interfaces/api-collection-result.interface'
+import type ApiWantlistResult from 'interfaces/api-wantlist-result.interface'
 
 /**
- * @class Discogs Service
+ * Discogs Service
  */
 export default class DiscogsService {
     private parPage = 500 as const
 
     private url = {
-        collection: 'users/{username}/collection/folders/0/releases',
-        wantlist: '/users/{username}/wants',
+        [COLLECTION]: 'users/{username}/collection/folders/0/releases',
+        [WANTLIST]: '/users/{username}/wants',
     } as const
 
-    private request: AxiosInstance['request']
+    private client: AxiosInstance
 
     constructor() {
-        const { request } = axios.create({
+        this.client = create({
             baseURL: 'https://api.discogs.com/',
             headers: {
                 'User-Agent': 'discogs-compare-two-collections',
@@ -26,12 +27,11 @@ export default class DiscogsService {
                 token: process.env.DISCOGS_API_KEY,
             },
         })
-
-        this.request = request
     }
 
     /**
      * Get objects from discogs
+     * @returns Items of the collection or of the wantlist
      */
     public async fetchItems({
         search,
@@ -42,11 +42,11 @@ export default class DiscogsService {
         /** Username to search */
         user: string
     }): Promise<Array<ApiCollectionResult['releases'][0] | ApiWantlistResult['wants'][0]>> {
-        const url = `${this.url[search.toLowerCase() as keyof typeof this.url].replace('{username}', user)}`
+        const url = this.url[search].replace('{username}', user)
 
         const pages = Math.ceil(
-            ((
-                await this.request<ApiWantlistResult | ApiCollectionResult>({
+            (
+                await this.client.request<ApiWantlistResult | ApiCollectionResult>({
                     url,
                     params: {
                         per_page: 1,
@@ -55,13 +55,13 @@ export default class DiscogsService {
                         page: 1,
                     },
                 })
-            )?.data.pagination.items ?? 0) / this.parPage,
+            ).data.pagination.items / this.parPage,
         )
 
         return (
             await Promise.all(
-                new Array(pages).fill({}).map((_, i) =>
-                    this.request<ApiWantlistResult | ApiCollectionResult>({
+                Array.from({ length: pages }, (_, i) =>
+                    this.client.request<ApiWantlistResult | ApiCollectionResult>({
                         url,
                         params: {
                             per_page: this.parPage,
@@ -72,16 +72,14 @@ export default class DiscogsService {
                     }),
                 ),
             )
-        )
-            .map(x => {
-                if ('wants' in x.data) {
-                    return x.data.wants
-                }
-                if ('releases' in x.data) {
-                    return x.data.releases
-                }
-                return []
-            })
-            .flat()
+        ).flatMap<ApiCollectionResult['releases'][0] | ApiWantlistResult['wants'][0]>(x => {
+            if ('wants' in x.data) {
+                return x.data.wants
+            }
+            if ('releases' in x.data) {
+                return x.data.releases
+            }
+            return []
+        })
     }
 }

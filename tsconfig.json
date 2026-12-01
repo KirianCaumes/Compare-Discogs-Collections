@@ -1,15 +1,19 @@
 {
   "compilerOptions": {
     "module": "Preserve",
-    "baseUrl": "./src",
+    "paths": {
+      "*": ["./src/*"]
+    },
     "target": "ES2023",
+    "allowJs": true,
     "strict": true,
     "esModuleInterop": true,
     "moduleDetection": "force",
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    "noImplicitReturns": true
   },
-  "include": ["src", ".eslintrc.cjs", ".lintstagedrc.cjs", ".prettierrc.cjs", "cspell.config.cjs"]
+  "include": ["src", "*.mts", ".lintstagedrc.cjs", "cspell.config.cjs"]
 }

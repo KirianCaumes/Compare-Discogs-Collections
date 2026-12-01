@@ -1,10 +1,10 @@
 import { readFile } from 'fs/promises'
+import { isAxiosError } from 'axios'
 import Handlebars from 'handlebars'
 import { COLLECTION, WANTLIST, COLLECTIONVSWANTLIST } from 'data/constant.data'
-import type { Body } from 'interfaces'
-import type { DiscogsService } from 'services'
-import type { AxiosError } from 'axios'
 import type { Request, Response } from 'express'
+import type Body from 'interfaces/body.interface'
+import type DiscogsService from 'services/discogs.service'
 
 /**
  * DefaultController
@@ -13,7 +13,8 @@ export default class DefaultController {
     private discogsService: DiscogsService
 
     /**
-     * @param {object} param param
+     * @param root Dependencies
+     * @param root.discogsService DiscogsService
      */
     constructor({
         discogsService,
@@ -28,8 +29,8 @@ export default class DefaultController {
      * Home page
      * @param _req req
      * @param res res
+     * @returns The page
      */
-    // eslint-disable-next-line class-methods-use-this
     public async getDefault(_req: Request, res: Response): Promise<Response> {
         return res.send(Handlebars.compile(await readFile('./src/templates/index.template.hbs', 'utf-8'))({}))
     }
@@ -38,6 +39,7 @@ export default class DefaultController {
      * Home page with data
      * @param req req
      * @param res res
+     * @returns The page, with the comparison or the error
      */
     public async postDefault(req: Request<unknown, unknown, Body>, res: Response): Promise<Response> {
         const { userOne, userTwo, search, band } = req.body
@@ -55,32 +57,26 @@ export default class DefaultController {
                 }),
             ])
 
-            /** List of unique items to be displayed */
-            const items =
-                userTwoItems
-                    // Add "isCommon" if item on both user
-                    .map(item => ({ ...item, isCommon: !!userOneItems.find(userOneItem => userOneItem.id === item.id) }))
+            // Unique items of a user, of the band if filter set
+            const uniqueItems = <T extends (typeof userTwoItems)[number]>(userItems: Array<T>): Array<T> =>
+                userItems
                     // Remove duplicated items just in case
-                    .filter((item, index, self) => self.findIndex(x => x.id === item.id) === index)
+                    .filter((userItem, index, self) => self.findIndex(x => x.id === userItem.id) === index)
                     // Remove others bands if filter set
-                    .filter(item =>
-                        item.basic_information.artists.some(x => x.name?.toLowerCase().includes(band?.toLowerCase()) ?? true),
-                    ) ?? []
+                    .filter(userItem => userItem.basic_information.artists.some(x => x.name.toLowerCase().includes(band.toLowerCase())))
+
+            /** List of unique items to be displayed */
+            const items = uniqueItems(
+                // Add "isCommon" if item on both user
+                userTwoItems.map(item => ({ ...item, isCommon: userOneItems.some(userOneItem => userOneItem.id === item.id) })),
+            )
 
             /** Number of common items */
-            const commonItemsTotal = items?.filter(item => item.isCommon)?.length ?? 0
+            const commonItemsTotal = items.filter(item => item.isCommon).length
 
             /** Count items total by user */
-            const [userOneUniqueItemsTotal, userTwoUniqueItemsTotal] = [userOneItems, userTwoItems].map(
-                userItems =>
-                    userItems
-                        // Remove duplicated items just in case
-                        .filter((userItem, index, self) => self.findIndex(x => x.id === userItem.id) === index)
-                        // Remove others bands if filter set
-                        .filter(userItem =>
-                            userItem.basic_information.artists.some(x => x.name?.toLowerCase().includes(band?.toLowerCase()) ?? true),
-                        )?.length ?? 0,
-            ) as [number, number]
+            const userOneUniqueItemsTotal = uniqueItems(userOneItems).length
+            const userTwoUniqueItemsTotal = uniqueItems(userTwoItems).length
 
             return res.send(
                 Handlebars.compile(await readFile('./src/templates/index.template.hbs', 'utf-8'))({
@@ -106,17 +102,20 @@ export default class DefaultController {
                 }),
             )
         } catch (error) {
-            // eslint-disable-next-line no-console
+            // eslint-disable-next-line no-console -- The container log is where a failed request is read
             console.error(error)
 
-            const err = error as AxiosError<{
-                /** Message  */
-                message: string
-            }>
+            /** Discogs explains a refused request in `message` */
+            const data = isAxiosError<{
+                /** Message */
+                message?: string
+            }>(error)
+                ? error.response?.data
+                : undefined
 
             return res.status(400).send(
                 Handlebars.compile(await readFile('./src/templates/index.template.hbs', 'utf-8'))({
-                    error: err.response?.data?.message ?? err.response?.data ?? err.message ?? 'Error',
+                    error: data?.message ?? data ?? (error instanceof Error ? error.message : 'Error'),
                     value: {
                         userOne,
                         userTwo,

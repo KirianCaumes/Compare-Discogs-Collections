@@ -64,9 +64,9 @@ export default interface ApiCollectionResult {
                 entity_type: string
                 /** Entity_type_name */
                 entity_type_name: string
-                /** * :/
+                /** Id */
                 id: number
-                /** resource_url */
+                /** Resource_url */
                 resource_url: string
             }
             /** Artists */
@@ -81,9 +81,9 @@ export default interface ApiCollectionResult {
                 role: string
                 /** Tracks */
                 tracks: string
-                /** * :/
+                /** Id */
                 id: number
-                /** resource_url */
+                /** Resource_url */
                 resource_url: string
             }>
             /** Genres */

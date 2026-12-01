@@ -1,7 +1,7 @@
-import express from 'express'
 import dotenv from 'dotenv'
-import { DefaultController } from 'controllers'
-import { DiscogsService } from 'services'
+import express from 'express'
+import DefaultController from 'controllers/default.controller'
+import DiscogsService from 'services/discogs.service'
 
 dotenv.config()
 
@@ -18,11 +18,13 @@ app.use(express.static('public'))
 app.get('/', defaultController.getDefault.bind(defaultController))
 app.post('/', defaultController.postDefault.bind(defaultController))
 
-app.listen(process.env.PORT || 3000, error => {
+const port = Number(process.env.PORT) || 3000
+
+app.listen(port, error => {
     // Express 5 passes listen errors (e.g. port in use) to this callback instead of throwing
     if (error) {
         throw error
     }
-    // eslint-disable-next-line no-console
-    console.log(`Listening on ${process.env.PORT || 3000}`)
+    // eslint-disable-next-line no-console -- The container log is where the start is read
+    console.log(`Listening on ${port}`)
 })
